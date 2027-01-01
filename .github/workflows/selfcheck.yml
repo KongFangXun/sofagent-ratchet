@@ -60,7 +60,7 @@ jobs:
           [ "$h1" = "7bc41218aecdbf649462fd6cffdb93e9750595c4d580b73186324f0fe39f60d1" ] || { echo "neg_load 段被改动（sha256=${h1}）——断言表装载逻辑变了，须同批更新本钉子并经 S2 复核"; fail=1; }
           [ "$h2" = "dbe2c49ef1cbd34f01ef2bb4440761bf89ce45224b349ffab1617fc1fd4cb0c4" ] || { echo "neg_tool 段被改动（sha256=${h2}）——语料骨架指纹 need_tool 变了"; fail=1; }
           [ "$h3" = "ff08552f61ab11457ee282da84a688cff966261b047415e1410d84385c7f195e" ] || { echo "判定循环被改动（sha256=${h3}）——判定行（rc 不等于 0 且输出含 need_sig）变了"; fail=1; }
-          [ "$h4" = "101ef947fc22e4a2fbde94814196803717ac37d3f7cd04bfdc173013c568e006" ] || { echo "断言表被改动（sha256=${h4}）——need_sig / vcmd 变了，须同批更新本钉子并经 S2 复核"; fail=1; }
+          [ "$h4" = "960e88c32a9edea56585890cec13ba31ece889e8c0d7cb189faad26197b3cf32" ] || { echo "断言表被改动（sha256=${h4}）——need_sig / vcmd 变了，须同批更新本钉子并经 S2 复核"; fail=1; }
           [ "$h6" = "753234556facc8147fd4cd38e286ad0118298b14977268aaa946999e4dd00393" ] || { echo "runner-selftest.mjs 被改动（sha256=${h6}）——selftest 断言体变了，须同批更新本钉子并经 S2 复核"; fail=1; }
           [ "$h7" = "d60a60240238d3fae4b0bb7e4c10f09eee27269d2442af5553a2d1bbee60a483" ] || { echo "runner 主件被改动（sha256=${h7}）——wrapLine / fixA11 / 逐 point 幂等逻辑变了，须同批更新本钉子并经 S2 复核"; fail=1; }
           [ "$fail" -eq 0 ] || exit 1
