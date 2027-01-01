@@ -56,7 +56,7 @@ jobs:
           h6=$(sha < tools/lib/runner-selftest.mjs)
           h7=$(cat tools/ratchet-runner.mjs tools/lib/runner-templates.mjs | sha)
           fail=0
-          [ "$h5" = "11ee370ed67e4c1b219b64dc49ad6ce6defda60c64cc2a8b78e225c14372e391" ] || { echo "ratchet-check.sh 整文件被改动（sha256=${h5}）——按段取的 h1–h3 钉不住文件末尾追加的同名函数覆盖；须同批更新本钉子并经 S2 复核"; fail=1; }
+          [ "$h5" = "f164b1b936b1f8e24f96d7da1ef5c10bb676e8d230db017bada498894a2ab2af" ] || { echo "ratchet-check.sh 整文件被改动（sha256=${h5}）——按段取的 h1–h3 钉不住文件末尾追加的同名函数覆盖；须同批更新本钉子并经 S2 复核"; fail=1; }
           [ "$h1" = "7bc41218aecdbf649462fd6cffdb93e9750595c4d580b73186324f0fe39f60d1" ] || { echo "neg_load 段被改动（sha256=${h1}）——断言表装载逻辑变了，须同批更新本钉子并经 S2 复核"; fail=1; }
           [ "$h2" = "dbe2c49ef1cbd34f01ef2bb4440761bf89ce45224b349ffab1617fc1fd4cb0c4" ] || { echo "neg_tool 段被改动（sha256=${h2}）——语料骨架指纹 need_tool 变了"; fail=1; }
           [ "$h3" = "ff08552f61ab11457ee282da84a688cff966261b047415e1410d84385c7f195e" ] || { echo "判定循环被改动（sha256=${h3}）——判定行（rc 不等于 0 且输出含 need_sig）变了"; fail=1; }

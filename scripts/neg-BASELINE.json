@@ -1,0 +1,10 @@
+{
+  "$comment": "NEG 冻结基线（显式清单，替代 ratchet-check.sh 原一句口头注释「旧 24 件」——实测为 NEG-01..23 共 23 件，NEG-24 起 how_to_feed 与 scripts/neg/<ID>.sh 已逐字节相等）。口径：下列件的 corpus/<ID>.json 的 how_to_feed 不改，历史「feed 与脚本非逐字节相等」属记录质量问题；反例是否被拦一律由 scripts/neg/<ID>.sh 独立验证命令 + scripts/neg-assertions.json 判定，how_to_feed 只做完整性检查（空即红），不执行、其输出不参与判定。新件（NEG-24 起）按同批纪律做到 how_to_feed 与脚本逐字节相等（审计口径，非 ratchet-check 判据）。本清单只登记，不被任何脚本消费；改口径须同批改本文件 + ratchet-check.sh 对应注释并经 S2。",
+  "frozen_ids": [
+    "NEG-01", "NEG-02", "NEG-03", "NEG-04", "NEG-05", "NEG-06",
+    "NEG-07", "NEG-08", "NEG-09", "NEG-10", "NEG-11", "NEG-12",
+    "NEG-13", "NEG-14", "NEG-15", "NEG-16", "NEG-17", "NEG-18",
+    "NEG-19", "NEG-20", "NEG-21", "NEG-22", "NEG-23"
+  ],
+  "new_discipline_from": "NEG-24"
+}

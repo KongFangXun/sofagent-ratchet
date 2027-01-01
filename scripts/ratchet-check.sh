@@ -137,8 +137,8 @@ n_neg=0
 #     根因：判据取自可被同一次提交改掉的语料字段，违反 handbook/02-loop.md §10「八类必拒：自指锚」。
 #     现行判据：how_to_feed 降级为「怎么造这个反例」的记录字段，**只做完整性检查（空即红），不执行、其输出不参与判定**；
 #     口径登记：how_to_feed 为记录字段——判据仅核对非空 + neg_tool 工具形态 + mktemp -d 沙箱形态，不判逐字节相等；
-#     旧 24 件在 NEG-BASELINE 冻结基线内（corpus/NEG-18.json 等）不改，历史「feed 与脚本非逐字节相等」属记录质量问题；
-#     新件（NEG-25..31）按同批纪律做到 how_to_feed 与 scripts/neg/<ID>.sh 逐字节相等（审计口径，非本脚本判据）。
+#     冻结基线 NEG-01..23 显式列在 scripts/neg-BASELINE.json（frozen_ids），不改，历史「feed 与脚本非逐字节相等」属记录质量问题；
+#     新件（NEG-24 起）按同批纪律做到 how_to_feed 与 scripts/neg/<ID>.sh 逐字节相等（审计口径，非本脚本判据）。
 #     「反例被拦住」一律由 scripts/neg/<ID>.sh 的**独立验证命令**（vcmd）判定：
 #       ① vcmd 造出反例后跑工具，工具调用是**最后一条命令**（脚本因此直接读到工具自己的 rc）；
 #       ② vcmd 不含任何标记 echo、不含 test/grep 之类自判，只在必要时用 `exit $RC` 传播工具 rc、
