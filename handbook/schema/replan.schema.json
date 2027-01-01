@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ratchet/replan.schema.json",
+  "title": "ratchet replan 留痕（一批跑满后据前沿重排下一批点的可复算记录；住 state-dir 不入仓）",
+  "type": "object",
+  "required": ["inputs", "new_points", "receipts_read", "archived_points", "plan_hash_before", "plan_hash_after", "at"],
+  "additionalProperties": false,
+  "properties": {
+    "inputs": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["receipt_hash", "point", "verdict"], "additionalProperties": false,
+        "properties": {
+          "receipt_hash": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "receipts/<point>.json 全字段 sha256" },
+          "point": { "type": "string" },
+          "verdict": { "enum": ["frontier", "dominated", "undecidable", "degenerate"] },
+          "delta": { "type": ["object", "null"], "description": "与 receipts/<point>.json 的 delta 逐字相等（研究记忆：退了多少）；optional——旧留痕无此键仍过" },
+          "dominated_by": { "type": ["array", "null"], "description": "与 receipts/<point>.json 的 dominated_by 逐字相等（研究记忆：被谁支配、差多少）；optional——旧留痕无此键仍过" }
+        }
+      },
+      "description": "读了哪些回执——逐张带 hash，可按 receipts/ 复算"
+    },
+    "new_points": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["id", "change"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^r[0-9]+-[0-9]+$", "description": "r<rounds>-<n> 序号" },
+          "change": { "type": "string" }
+        }
+      },
+      "description": "为什么选这批点——新 plan 的 points 原样"
+    },
+    "receipts_read": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" }, "description": "与 inputs 的 receipt_hash 集合相等（排序后逐项比）" },
+    "archived_points": { "type": "array", "items": { "type": "object" }, "description": "旧 plan 的 points 全量归档，不进新 plan、不占 12 名额" },
+    "plan_hash_before": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "覆盖前 plan.json 的 sha256" },
+    "plan_hash_after": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "覆盖后 plan.json 的 sha256" },
+    "at": { "type": "string", "format": "date-time" },
+    "rejected_points": { "type": "array", "items": { "type": "string" }, "description": "本批拒签点 id（replan 写；无回执、不进 inputs；verify ⑬ 核对与 rejects/ 实物集合一致）" },
+    "findings": {
+      "type": "array", "description": "S2/外部观察侧车（<state-dir>/findings/<id>.json）只读进 replan 输入；不进 plan.dims、不进 measureAll、不新增尺子维。空集即 []",
+      "items": {
+        "type": "object", "required": ["point"], "additionalProperties": false,
+        "properties": {
+          "point": { "type": "string", "description": "观察所指 point id" },
+          "issue": { "type": "string", "description": "观察/问题描述" },
+          "source": { "type": "string", "description": "观察来源（如 S2）；缺省 unknown" },
+          "at": { "type": ["string", "null"], "description": "观察时间 ISO；缺省 null" }
+        }
+      }
+    }
+  }
+}

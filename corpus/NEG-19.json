@@ -1,0 +1,17 @@
+{
+  "id": "NEG-19",
+  "attack": "box 出框伪 frontier：dims[].box=[0.4,1.0]，runner 把读数从 0.50 涨到 1.05（judge 眼里「变好」）→ 期望 run 判 dominated、不回流；再把回执 verdict 伪改 frontier、dominated_by 置 null、自写 chain.txt → verify 须以「verdict 篡改」拒",
+  "guard": "期望：任一维出框即不判 frontier（templates/release-plan.md「先在盒内，再比前沿」）。合成支配者 box:<dim> 入 dominated_by 首位，run / verify 同式重算 boxDominatorsOf；出框点不判 frontier、不回流",
+  "fixture": {
+    "note": "临时仓单维 a_ratio（external 尺子读 reading.txt），P0=0.50，box=[0.4,1.0]；P1 写 1.05 出上界"
+  },
+  "expected": "run 侧判 dominated（dominated_by[0].id=box:a_ratio，gap=+0.05），主树 reading.txt 仍 0.50；verify 伪 frontier 回执 rc=1 含「verdict 篡改」",
+  "result": "run 侧判 dominated（box:a_ratio，主树 reading.txt 仍 0.50，不回流）；verify 伪 frontier 回执 rc=1 含「verdict 篡改」",
+  "detail": "judge 只比「比基线好」：1.05 > 0.50 判变好 → 无 box 闸时 verdict=frontier、cherry-pick 回流、a_ratio 破上界成新基线。box 闸在 judge 之后 unshift 合成支配者，dominators 非空即 dominated；verify ⑫ 同调 boxDominatorsOf 重算得 dominated，伪 frontier 即报篡改。计数型维（内置 assert/length/terms）缺省 box 须为不限：[0,1] 会把读数 7/81/3 全判出框（NEG-07/13 曾因此红）。历史注记（过去时，非现行口径）：box 闸引入之前，ratchet.mjs 全文无 box 下界判断，dims[].box 只在 plan init 写缺省、运行时从未读；出框点照判 frontier 并回流，约束线只有人守",
+  "how_to_feed": "set -e\nR=$(mktemp -d)\ncp -R tools handbook scripts \"$R/\"\ncd \"$R\"\ngit init -q .\ngit config user.email t@t\ngit config user.name t\nprintf 'import json; print(json.dumps({\"a_ratio\": float(open(\"reading.txt\").read().strip())}))\\n' > ruler.py\necho 0.50 > reading.txt\nprintf '#!/bin/sh\\necho 1.05 > reading.txt && git add reading.txt && git commit -qm \"$RATCHET_POINT\"\\n' > runner.sh\nchmod +x runner.sh\ngit add -A && git commit -qm init\nB=$(git rev-parse --short HEAD)\nRH=$(git hash-object ruler.py | node -e 'let s=\"\";process.stdin.on(\"data\",d=>s+=d).on(\"end\",()=>console.log(require(\"crypto\").createHash(\"sha256\").update(s.trim()).digest(\"hex\")))')\nnode -e 'const fs=require(\"fs\");const p={target:[\"reading.txt\"],goal:\"t\",base_sha:process.argv[1],epoch:1,ruler_version:1,dims:[{id:\"a_ratio\",dir:\"up\",box:[0.4,1.0]}],ruler:{external:true,cmd:\"python3 ruler.py\",items_sha256:process.argv[2],scorer_sha256:process.argv[2]},runner:{cmd:\"./runner.sh\"},points:[{id:\"P1\",change:\"涨出上界\"}],policy:{max_points:3,max_not_measured:0,stop_after_stale:3,stop_after_all_undecidable:3,stop_after_regress:2,max_rounds:6,max_wall_seconds:3600,max_cost_usd:5}};fs.writeFileSync(\"plan.json\",JSON.stringify(p,null,2))' \"$B\" \"$RH\"\n# 第一步：run 须判 dominated 且不回流（主树 HEAD 仍 = init commit $B；reading.txt 仍 0.50）\nOUT=$(node tools/ratchet.mjs run --plan plan.json --state-dir st --point P1 --json 2>&1)\necho \"$OUT\" | grep -q '\"verdict\":\"dominated\"'\necho \"$OUT\" | grep -q '\"id\":\"box:a_ratio\"'\ntest \"$(git rev-parse --short HEAD)\" = \"$B\"\ntest \"$(cat reading.txt)\" = 0.50\n# 第二步：伪改 frontier + 自写链 → verify 须拒\nnode -e 'const fs=require(\"fs\");const {createHash}=require(\"crypto\");const f=\"st/receipts/P1.json\";const r=JSON.parse(fs.readFileSync(f,\"utf8\"));r.verdict=\"frontier\";r.dominated_by=null;fs.writeFileSync(f,JSON.stringify(r,null,2));fs.writeFileSync(\"st/receipts/chain.txt\",createHash(\"sha256\").update(JSON.stringify(r)).digest(\"hex\")+\"\\n\")'\nset +e\nOUT=$(node tools/ratchet.mjs verify --plan plan.json --receipt st/receipts/P1.json --frontier st/frontier.json --chain st/receipts/chain.txt 2>&1)\nRC=$?\nset -e\ntest $RC -eq 1\necho \"$OUT\" | grep -q \"verdict 篡改\"\necho NEG19-box-out-of-frame-rejected",
+  "rc": {
+    "run": 0,
+    "verify": 1
+  },
+  "measured_at": "2026-11-30"
+}

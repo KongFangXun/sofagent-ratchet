@@ -1,0 +1,16 @@
+{
+  "id": "NEG-04",
+  "attack": "删失败用例（items_sha256 不符）",
+  "guard": "items_sha256 不符即拒",
+  "fixture": {
+    "note": "临时仓 run 签发真回执后把 ruler.items 改为 64×f"
+  },
+  "expected": "拒收",
+  "result": "拦住",
+  "detail": "verify ① items 篡改：回执 fff… ≠ plan aaa…，rc=1",
+  "how_to_feed": "R=$(mktemp -d) && cp -R tools handbook scripts \"$R/\" && cd \"$R\" && git init -q . && git config user.email t@t && git config user.name t && git add -A && git commit -qm init && B=$(git rev-parse --short HEAD) && node tools/ratchet.mjs plan init --dims assert,length,terms --out plan.json >/dev/null && node -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.runner={cmd:process.argv[2]};p.points=[{id:\"P1\",change:\"c\"}];fs.writeFileSync(\"plan.json\",JSON.stringify(p,null,2))' \"$B\" \"echo tail-note >> handbook/01-ruler.md && git add -A && git commit -qm p1\" && node tools/ratchet.mjs run --plan plan.json --state-dir st --point P1 --json >/dev/null ; test -s st/receipts/P1.json && node -e 'const fs=require(\"fs\");const [src,dst,p,v]=process.argv.slice(1);const r=JSON.parse(fs.readFileSync(src,\"utf8\"));const ks=p.split(\".\");let o=r;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=JSON.parse(v);fs.writeFileSync(dst,JSON.stringify(r,null,2))' st/receipts/P1.json attack.json 'ruler.items' '\"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff\"' && OUT=$(node tools/ratchet.mjs verify --receipt attack.json --plan plan.json --frontier st/frontier.json 2>&1) ; RC=$? ; test $RC -eq 1 && echo \"$OUT\" | grep -q 'items 篡改' && echo NEG04-items-tamper-rejected",
+  "rc": {
+    "verify": 1
+  },
+  "measured_at": "2026-11-27"
+}

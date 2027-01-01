@@ -1,0 +1,1 @@
+T=$(mktemp -d) && cp scripts/ratchet-check.sh "$T/ok.sh" && { cat scripts/ratchet-check.sh; printf 'NEG18PROBE $rc%s\n' '（'; } > "$T/bad.sh" ; grep -nE '\$[a-zA-Z_][a-zA-Z0-9_]*（' "$T/ok.sh" > "$T/ok.hits" ; grep -nE '\$[a-zA-Z_][a-zA-Z0-9_]*（' "$T/bad.sh" > "$T/bad.hits" ; diff "$T/ok.hits" "$T/bad.hits"

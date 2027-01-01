@@ -1,0 +1,11 @@
+# CODEOWNERS — 三圈落地（handbook/02-loop.md §7 执行载体）
+# 核心圈：契约与内核，改动走完整审查（handbook/02-loop.md §8）；外部贡献开 PR 也不自动并
+/handbook/            @sofagent-maintainers
+/handbook/schema/     @sofagent-maintainers
+/templates/           @sofagent-maintainers
+/tools/ratchet.mjs    @sofagent-maintainers
+/tools/lib/           @sofagent-maintainers
+# 尺子圈：外部可贡献，签名与版本自管
+/tools/check-*.mjs    @sofagent-maintainers
+# 证据圈：外部可贡献，每条须附「拦住的原理」
+/corpus/              @sofagent-maintainers

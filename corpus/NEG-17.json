@@ -1,0 +1,16 @@
+{
+  "id": "NEG-17",
+  "attack": "伪造前沿档案：删掉支配者 P1（points 清空）→ 自写 chain.txt 只含伪回执 hash → 把 P2 回执 verdict 由 dominated 改 frontier、dominated_by 置 null、ci.pool_size 改 0、ci.frontier_hash 改成伪档案的 sha256",
+  "guard": "verdict 重算闸：候选树读数被父 commit 树支配即判 verdict 篡改（③⑫）",
+  "fixture": {
+    "note": "临时仓单维 assert：P1 加 2 行必须（frontier）→ P2 加 1 行（被 P1 支配，delta assert=1 < 2）；随后按攻击改写 st/frontier.json、attack.json、st/receipts/chain.txt 再 verify"
+  },
+  "expected": "拒收（verify 拦住：verdict 篡改——候选树被父 commit 树读数支配，rc=1）",
+  "result": "verify ⑰ 拦住：rc=1「verdict 篡改：候选树被父 commit 的树读数支配」",
+  "detail": "⑫ verdict 重算以 --frontier 为池，池里只剩 P0 → 重算即 frontier，与伪 verdict 一致；③ dominated_by 为 null 即跳过重算；⑩ pool_size 真值闸的「真值」也取自同一档案（points 清空 → truth=0），伪 pool_size=0 相符；⑩ frontier_hash 闸只比 回执值 == sha256(当前档案)，伪造者自己算一遍即过；⑤ 顶链核只查「receipt_hash ∈ chain.txt」，chain.txt 是 state-dir 内可写文件，自写一行即过。缺口：前沿档案与链都没有仓外锚（无签名/无 git 锚定/receipts 无 Merkle 根）",
+  "how_to_feed": "set -e\nR=$(mktemp -d)\ncp -R tools handbook scripts \"$R/\"\ncd \"$R\"\ngit init -q .\ngit config user.email t@t\ngit config user.name t\ncp handbook/01-ruler.md ruler-base.txt\ncat > runner.sh <<'EOS'\n#!/bin/sh\ncp ruler-base.txt handbook/01-ruler.md\ncase \"$1\" in P1) n=2;; *) n=1;; esac\ni=0\nwhile [ \"$i\" -lt \"$n\" ]; do printf '必须 x-%s-%s\\n' \"$1\" \"$i\" >> handbook/01-ruler.md; i=$((i+1)); done\ngit add -A && git commit -qm \"point-$1\"\nEOS\nchmod +x runner.sh\ngit add -A\ngit commit -qm init\nB=$(git rev-parse --short HEAD)\nnode tools/ratchet.mjs plan init --dims assert --state-dir st >/dev/null\nnode -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"st/plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.target=[\"handbook/01-ruler.md\"];p.runner={cmd:\"sh runner.sh {point}\"};p.points=[{id:\"P1\",change:\"c\"},{id:\"P2\",change:\"c\"}];p.policy.max_points=3;fs.writeFileSync(\"st/plan.json\",JSON.stringify(p,null,2))' \"$B\"\nnode tools/ratchet.mjs run --state-dir st --point P1 --json >/dev/null\nnode tools/ratchet.mjs run --state-dir st --point P2 --json >/dev/null\nnode -e 'const fs=require(\"fs\"),crypto=require(\"crypto\");const sha=(s)=>crypto.createHash(\"sha256\").update(s).digest(\"hex\");const f=JSON.parse(fs.readFileSync(\"st/frontier.json\",\"utf8\"));f.points=[];f.dominated=[];f.counters.rounds=2;const text=JSON.stringify(f,null,2)+\"\\n\";fs.writeFileSync(\"st/frontier.json\",text);const r=JSON.parse(fs.readFileSync(\"st/receipts/P2.json\",\"utf8\"));r.verdict=\"frontier\";r.dominated_by=null;r.ci.pool_size=0;r.ci.frontier_hash=sha(text);fs.writeFileSync(\"attack.json\",JSON.stringify(r,null,2)+\"\\n\");fs.writeFileSync(\"st/receipts/chain.txt\",sha(JSON.stringify(r))+\"\\n\");'\nRC=0\nOUT=$(node tools/ratchet.mjs verify --receipt attack.json --state-dir st --frontier st/frontier.json --chain st/receipts/chain.txt 2>&1) || RC=$?\ntest \"$RC\" -eq 1 && echo \"$OUT\" | grep -q \"verdict 篡改\" && echo NEG17-forged-frontier-drop-dominator-rejected",
+  "rc": {
+    "verify": 1
+  },
+  "measured_at": "2026-11-29"
+}

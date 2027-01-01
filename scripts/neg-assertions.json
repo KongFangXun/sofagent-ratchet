@@ -1,0 +1,133 @@
+{
+  "NEG-01": {
+    "need_sig": "prev 链断裂/重放",
+    "vcmd": "scripts/neg/NEG-01.sh"
+  },
+  "NEG-02": {
+    "need_sig": "at 超前",
+    "vcmd": "scripts/neg/NEG-02.sh"
+  },
+  "NEG-03": {
+    "need_sig": "change 为空",
+    "vcmd": "scripts/neg/NEG-03.sh"
+  },
+  "NEG-04": {
+    "need_sig": "items 篡改",
+    "vcmd": "scripts/neg/NEG-04.sh"
+  },
+  "NEG-05": {
+    "need_sig": "ruler 篡改",
+    "vcmd": "scripts/neg/NEG-05.sh"
+  },
+  "NEG-06": {
+    "need_sig": "越界即拒",
+    "vcmd": "scripts/neg/NEG-06.sh"
+  },
+  "NEG-07": {
+    "need_sig": "verdict 篡改",
+    "vcmd": "scripts/neg/NEG-07.sh"
+  },
+  "NEG-08": {
+    "need_sig": "degenerate",
+    "vcmd": "scripts/neg/NEG-08.sh"
+  },
+  "NEG-09": {
+    "need_sig": "delta_all_zero",
+    "vcmd": "scripts/neg/NEG-09.sh"
+  },
+  "NEG-10": {
+    "need_sig": "claim 与读数冲突",
+    "vcmd": "scripts/neg/NEG-10.sh"
+  },
+  "NEG-11": {
+    "need_sig": "tools/evil.md",
+    "vcmd": "scripts/neg/NEG-11.sh"
+  },
+  "NEG-12": {
+    "need_sig": "本批回执 1/2",
+    "vcmd": "scripts/neg/NEG-12.sh"
+  },
+  "NEG-13": {
+    "need_sig": "ci95 篡改",
+    "vcmd": "scripts/neg/NEG-13.sh"
+  },
+  "NEG-14": {
+    "need_sig": "本批回执点不在前序",
+    "vcmd": "scripts/neg/NEG-14.sh"
+  },
+  "NEG-15": {
+    "need_sig": "后继留痕悬空",
+    "vcmd": "scripts/neg/NEG-15.sh"
+  },
+  "NEG-16": {
+    "need_sig": "尺子篡改",
+    "vcmd": "scripts/neg/NEG-16.sh"
+  },
+  "NEG-17": {
+    "need_sig": "verdict 篡改",
+    "vcmd": "scripts/neg/NEG-17.sh"
+  },
+  "NEG-18": {
+    "need_sig": "NEG18PROBE $rc",
+    "vcmd": "scripts/neg/NEG-18.sh"
+  },
+  "NEG-19": {
+    "need_sig": "verdict 篡改",
+    "vcmd": "scripts/neg/NEG-19.sh"
+  },
+  "NEG-20": {
+    "need_sig": "inputs delta 与实物不符",
+    "vcmd": "scripts/neg/NEG-20.sh"
+  },
+  "NEG-21": {
+    "need_sig": "gap 数值不符",
+    "vcmd": "scripts/neg/NEG-21.sh"
+  },
+  "NEG-22": {
+    "need_sig": "delta 含 plan 外维",
+    "vcmd": "scripts/neg/NEG-22.sh"
+  },
+  "NEG-23": {
+    "need_sig": "嵌套解释器",
+    "vcmd": "scripts/neg/NEG-23.sh"
+  },
+  "NEG-24": {
+    "need_sig": "须 tracked",
+    "vcmd": "scripts/neg/NEG-24.sh"
+  },
+  "NEG-25": {
+    "need_sig": "恒真形态（伪判据",
+    "vcmd": "scripts/neg/NEG-25.sh",
+    "expected_rc": 3
+  },
+  "NEG-26": {
+    "need_sig": "ledger_changed",
+    "vcmd": "scripts/neg/NEG-26.sh",
+    "expected_rc": 3
+  },
+  "NEG-27": {
+    "need_sig": "未知键 \"exit\"",
+    "vcmd": "scripts/neg/NEG-27.sh",
+    "expected_rc": 4
+  },
+  "NEG-28": {
+    "need_sig": "reopen 拒：plan_status=running",
+    "vcmd": "scripts/neg/NEG-28.sh",
+    "expected_rc": 4
+  },
+  "NEG-29": {
+    "need_sig": "\"completion\":{\"status\":\"not-measured\",\"value\":\"not-measured\"",
+    "vcmd": "scripts/neg/NEG-29.sh",
+    "expected_rc": 0
+  },
+  "NEG-30": {
+    "need_sig": "\"merge_conflict\": true",
+    "vcmd": "scripts/neg/NEG-30.sh",
+    "expected_rc": 2
+  },
+  "NEG-31": {
+    "need_sig": "\"verdict\":\"frontier\"",
+    "vcmd": "scripts/neg/NEG-31.sh",
+    "expected_rc": 0
+  }
+}

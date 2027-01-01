@@ -1,0 +1,36 @@
+{
+  "schema": "ledger/v1",
+  "rp": "RP-14",
+  "entries": [
+    {
+      "id": "L-01",
+      "task": "补齐 plan init --from-ledger 骨架直出通路",
+      "check": { "cmd": "grep -q 'from-ledger' tools/ratchet.mjs", "expect_rc": 0 },
+      "boundary": ["tools/ratchet.mjs"],
+      "deps": [],
+      "kind": "done",
+      "tri_state": "可复算",
+      "status": "未开工"
+    },
+    {
+      "id": "L-02",
+      "task": "提高台账条目映射为首批候选点的覆盖率",
+      "check": { "cmd": "grep -c 'RATCHET_LEDGER_ITEM' tools/ratchet.mjs", "expect_rc": 0 },
+      "boundary": ["tools/"],
+      "deps": [],
+      "kind": "metric",
+      "tri_state": "可复算",
+      "status": "未开工"
+    },
+    {
+      "id": "L-03",
+      "task": "收口前依赖 L-01 的后置条目（已完成，不进首批 points）",
+      "check": { "cmd": "grep -q 'points-ledger' tools/ratchet.mjs", "expect_rc": 0 },
+      "boundary": ["tools/"],
+      "deps": ["L-01"],
+      "kind": "done",
+      "tri_state": "可复算",
+      "status": "PASS"
+    }
+  ]
+}

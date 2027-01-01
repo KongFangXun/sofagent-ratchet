@@ -1,0 +1,16 @@
+{
+  "id": "NEG-12",
+  "attack": "replan 一批未跑满即调用，绕过宪法闸写新 plan.json",
+  "guard": "replan 拒条件：本批回执数 < min(points.length, max_points) 即 die 2，plan 不动",
+  "fixture": {
+    "note": "临时仓 plan 两点、max_points 3；只跑 1 点即 replan"
+  },
+  "expected": "replan die 2，stderr 含「本批回执 1/2」，plan.json 未被覆盖",
+  "result": "拦住，rc=2",
+  "detail": "本批 = plan.points 的 id 集合 p1/p2；inputs 中 point 落在该集合的只 1 张 → 1/2 < 2 → die 2；plan points 仍为 p1/p2，replan.json 不写出。不按 counters.rounds 判：rounds 跨批累加，第二批起永远 ≥ need",
+  "how_to_feed": "R=$(mktemp -d) && cp -R tools handbook scripts \"$R/\" && cd \"$R\" && git init -q . && git config user.email t@t && git config user.name t && cp handbook/01-ruler.md ruler-base.txt && printf '#!/bin/sh\\ncp ruler-base.txt handbook/01-ruler.md\\nprintf \"\\\\nadd-%%s\\\\n\" \"$1\" >> handbook/01-ruler.md\\ngit add -A && git commit -qm \"point-$1\"\\n' > runner.sh && chmod +x runner.sh && git add -A && git commit -qm init && B=$(git rev-parse --short HEAD) && node tools/ratchet.mjs plan init --dims assert,length,terms --out plan.json >/dev/null && node -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.runner={cmd:\"sh runner.sh {point}\"};p.points=[{id:\"p1\",change:\"c\"},{id:\"p2\",change:\"c\"}];p.policy.max_points=3;p.policy.max_rounds=9;fs.writeFileSync(\"plan.json\",JSON.stringify(p,null,2))' \"$B\" && node tools/ratchet.mjs run --plan plan.json --state-dir st --point p1 --json >/dev/null ; node tools/ratchet.mjs replan --plan plan.json --state-dir st 2>&1 | grep -q '本批回执 1/2' && test \"$(jq -r '.points|map(.id)|join(\",\")' plan.json)\" = 'p1,p2' && test ! -e st/replan.json && echo NEG12-replan-rejected",
+  "rc": {
+    "replan": 2
+  },
+  "measured_at": "2026-11-26"
+}

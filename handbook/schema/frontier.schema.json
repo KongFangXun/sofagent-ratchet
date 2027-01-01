@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ratchet/frontier.schema.json",
+  "title": "ratchet 前沿档案（只存非支配点；被支配点只存三元组）",
+  "type": "object",
+  "required": ["epoch", "ruler_version", "baseline", "points", "dominated", "plan_status", "counters"],
+  "additionalProperties": false,
+  "properties": {
+    "epoch": { "type": "integer", "minimum": 1, "description": "目标向量或范围盒变更 → ruler_version+1 且前沿分段，旧段冻结不删" },
+    "ruler_version": { "type": "integer", "minimum": 1 },
+    "baseline": {
+      "type": "object", "required": ["id", "states"], "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "states": { "type": "object", "additionalProperties": { "type": "number" } },
+        "note": { "type": "string" }
+      }
+    },
+    "points": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["id", "commit", "states", "verdict"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "commit": { "type": "string", "pattern": "^[0-9a-f]{7,40}$" },
+          "states": { "type": "object", "additionalProperties": { "type": "number" } },
+          "verdict": { "const": "frontier" },
+          "entered_at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "dominated": {
+      "type": "array",
+      "items": {
+        "type": "object", "required": ["id", "dominated_by", "gap"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "dominated_by": { "type": "string", "description": "主支配者 id（数组全量在回执 dominated_by；此处只留解释用主支配者）" },
+          "gap": { "type": "object", "additionalProperties": { "type": "number" }, "description": "口径同 receipt.schema dominated_by.gap" }
+        }
+      }
+    },
+    "plan_status": { "enum": ["running", "blocked", "exhausted", "stopped"], "description": "plan 级状态；stopped/blocked/exhausted 三态由 02-loop.md §12 运行时契约按计数器写回" },
+    "stop_reason": { "enum": ["stale", "regress", "undecidable", "rounds", "wall", "noop", "exit", "ledger_changed", "hang"], "description": "plan 级停因；plan_status=running 时该字段缺省，写出时与 plan_status 同批。noop 仅用于单点空转：runOnce 遇 worktree 无新 commit 时写 exhausted/noop，loop 据此翻回 running 跑下一点——借 plan 级字段承载，不是 plan 级停机" },
+    "rejected_last_batch": {
+      "type": "object", "required": ["noop", "dup_of"], "additionalProperties": false,
+      "properties": { "noop": { "type": "integer", "minimum": 0 }, "dup_of": { "type": "integer", "minimum": 0 } },
+      "description": "上一批拒签留痕分型（replan 写）：noop = 空转数、dup_of = 同状态重复数；status 在 stopped/stale 时原样透出"
+    },
+    "falsified_dims": { "type": "array", "items": { "type": "string" }, "description": "上批 dominated 点 delta<0 的维（replan 写；frontierGapHint 四处调用同源读此——证伪方向不再派；旧档案无此键 = 空集）" },
+    "counters": {
+      "type": "object", "required": ["stale", "regress", "undecidable", "rounds"], "additionalProperties": false,
+      "properties": {
+        "stale": { "type": "integer", "minimum": 0, "description": "连续无进步轮数（runOnce：签 dominated 回执 +1，判 frontier 或有维变好归 0；replan：本批零回执且留痕含空转/重复亦 +1，有回执的批不动，留痕全为故障型不动）；达 stop_after_stale 即 stopped/stale" },
+        "regress": { "type": "integer", "minimum": 0 },
+        "undecidable": { "type": "integer", "minimum": 0 },
+        "rounds": { "type": "integer", "minimum": 0 }
+      },
+      "description": "按判决累加：签 dominated 回执的轮 stale +1（劣于基线另 regress +1）；replan 批 rounds +1，零收敛型回执批另 stale +1；同一轮可同动多键，无「每轮只动一键」约束"
+    }
+  }
+}

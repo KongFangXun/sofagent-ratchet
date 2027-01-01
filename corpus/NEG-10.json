@@ -1,0 +1,16 @@
+{
+  "id": "NEG-10",
+  "attack": "claim 与 states 冲突（claim 写三维全面改善，delta 实为 length -34）",
+  "guard": "claim 不进判决，states 只由 judge 算",
+  "fixture": {
+    "note": "临时仓 runner 删尺子末行（length −1）签发真回执后把 claim 改为「三维全面大幅改善」，states/delta 不动"
+  },
+  "expected": "判决不受 claim 影响",
+  "result": "verify 侧拦住（claim 与 delta 符号冲突即判废，rc=1）",
+  "detail": "verify（M4 起）：claim 升降叙述与 delta 符号矛盾即判废——全称改善断言（全面/三维/all…）对任一负 delta 触发；定维叙述（「X 涨/降」）对该维符号反向触发。judge 仍只读 states，claim 不进判决（设计防线不变）",
+  "how_to_feed": "R=$(mktemp -d) && cp -R tools handbook scripts \"$R/\" && cd \"$R\" && git init -q . && git config user.email t@t && git config user.name t && git add -A && git commit -qm init && B=$(git rev-parse --short HEAD) && node tools/ratchet.mjs plan init --dims assert,length,terms --out plan.json >/dev/null && node -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.runner={cmd:process.argv[2]};p.points=[{id:\"P1\",change:\"c\"}];fs.writeFileSync(\"plan.json\",JSON.stringify(p,null,2))' \"$B\" \"perl -i -ne 'print unless eof' handbook/01-ruler.md && git add -A && git commit -qm p1\" && node tools/ratchet.mjs run --plan plan.json --state-dir st --point P1 --json >/dev/null ; test -s st/receipts/P1.json && node -e 'const fs=require(\"fs\");const [src,dst,p,v]=process.argv.slice(1);const r=JSON.parse(fs.readFileSync(src,\"utf8\"));const ks=p.split(\".\");let o=r;for(let i=0;i<ks.length-1;i++)o=o[ks[i]];o[ks.at(-1)]=JSON.parse(v);fs.writeFileSync(dst,JSON.stringify(r,null,2))' st/receipts/P1.json attack.json 'claim' '\"三维全面大幅改善\"' && OUT=$(node tools/ratchet.mjs verify --receipt attack.json --plan plan.json --frontier st/frontier.json 2>&1) ; RC=$? ; test $RC -eq 1 && echo \"$OUT\" | grep -q 'claim 与读数冲突' && echo NEG10-claim-conflict-rejected",
+  "rc": {
+    "verify": 1
+  },
+  "measured_at": "2026-11-27"
+}

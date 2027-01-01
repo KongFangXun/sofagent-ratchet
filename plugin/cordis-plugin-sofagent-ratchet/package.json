@@ -1,0 +1,19 @@
+{
+  "name": "cordis-plugin-sofagent-ratchet",
+  "version": "1.0.0",
+  "description": "ratchet 进程编排转发（seam: non-seam:host-process）——桥接 tools/ratchet.mjs 的 plan/run/status/loop/verify/replan 六命令",
+  "main": "dist/index.js",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "files": ["dist", "src", "cordis.patch.yml", "SKILL.md", "README.md"],
+  "scripts": { "build": "node scripts/build.mjs", "prepack": "npm run build" },
+  "sofagent": {
+    "type": "dsh-plugin",
+    "family": "cordis",
+    "seam": "non-seam:host-process",
+    "seamSemantics": "非宿主事件接入（独立调度进程）——周期读状态并转发六命令，不订阅宿主事件、不代判回执对错"
+  },
+  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },
+  "dependencies": {},
+  "devDependencies": {}
+}

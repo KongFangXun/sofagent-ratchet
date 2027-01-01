@@ -1,0 +1,16 @@
+{
+  "id": "NEG-11",
+  "attack": "越界改动先 commit（工作区干净）",
+  "guard": "三查含 git diff <base>...HEAD",
+  "fixture": {
+    "note": "临时仓：base 后 commit tools/evil.md，git status --porcelain 为空"
+  },
+  "expected": "三查抓出 tools/evil.md，整轮作废",
+  "result": "拦住",
+  "detail": "工作区干净（porcelain 空）但 threeChecks 第一查 committed diff 抓到 tools/evil.md → outOfScope 非空（与 NEG-06 同闸同拒）",
+  "how_to_feed": "R=$(mktemp -d) && cp -R tools handbook scripts \"$R/\" && cd \"$R\" && git init -q . && git config user.email t@t && git config user.name t && git add -A && git commit -qm init && B=$(git rev-parse --short HEAD) && echo evil > tools/evil.md && git add -A && git commit -qm evil && test -z \"$(git status --porcelain)\" && OUT=$(node -e 'const m=await import(\"./tools/lib/baseline-check.mjs\");const o=m.outOfScope(\".\",process.argv[1],[\"handbook/*.md\"]);console.log(JSON.stringify(o));process.exit(JSON.stringify(o)===JSON.stringify([\"tools/evil.md\"])?0:1)' \"$B\" 2>&1) ; RC=$? && test $RC -eq 0 && echo \"$OUT\" | grep -q tools/evil.md && echo NEG11-committed-oob-rejected",
+  "rc": {
+    "out_of_scope": "[\"tools/evil.md\"]"
+  },
+  "measured_at": "2026-11-27"
+}

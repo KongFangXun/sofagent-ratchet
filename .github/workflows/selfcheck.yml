@@ -1,0 +1,82 @@
+name: gate
+
+# CI 校验：跨文件一致性 + toy 自检 + 无跟踪垃圾。文档规范校验不在本仓 CI 内。
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # 提交号检查要能读到历史；fetch-depth: 1（默认）会把旧 hash 判成「不存在」。
+          # Full history so the changelog commit check can actually verify.
+          fetch-depth: 0
+      # 本仓无 package.json / engines，四步（consistency · ratchet-check · runner --selftest · sha 钉）全靠 node；
+      # 不钉则吃 runner 镜像默认版本。与家族 CI（主仓 / seal / s1a）一致取 Node 24，本地开发实测版本同。
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: 跨文件一致性（引用 / 表格 / 提交号）
+        run: node scripts/check-consistency.mjs
+      - name: 工具面自检（两尺 + 八件 selftest + 三十一反例）
+        run: bash scripts/ratchet-check.sh
+      # runner 自检：ratchet-check.sh 的八件里没有它（check-assert / check-terms / baseline-check /
+      #   isolate / stop-policy / constraint-dir / heartbeat / reaper），原先 CI 无任何 step 跑它——逐 point 幂等、
+      #   守卫 ① 伪列表、守卫 ② 有序项这三条判据在 CI 里没有门禁。基准树取随仓夹具
+      #   tools/lib/fixtures/selftest-base.tar.gz（docs_fail>0 的旧文档树快照，不依赖本仓 git 历史）；
+      #   --base <sha> 仅本地调试用，CI 命令不带 --base。
+      - name: runner 自检（逐 point 幂等 · 守卫 ① 伪列表 · 守卫 ② 有序项）
+        run: node tools/ratchet-runner.mjs --selftest
+      # 第二处钉子：反例判定的四段互锁——装载函数（neg_load）/ 工具形态（neg_tool）/ 判定循环（三段在 scripts/ratchet-check.sh）+ 断言表（scripts/neg-assertions.json 与 scripts/neg/*.sh）。
+      # 根因：判定行与独立验证命令同在一份文件时，单次提交可以一起改（自指锚）——「vcmd + 判定行同改」→ 脚本自证失效、rc=0。
+      # 现行结构：断言表已从脚本拆出（scripts/neg-assertions.json 给 need_sig · scripts/neg/<ID>.sh 给 vcmd），脚本只在运行期装载；
+      #   单改 vcmd 判定仍红（vcmd 末条命令须是工具调用且工具自己 rc≠0）；要放行就得动判定循环 → 撞 h3。
+      # 四段期望值写在本文件，与脚本不同文件，单次提交改不动两处。改这四段任一时必须同批更新下面的期望值并经 S2 复核；回刷须在 `changelog/v1/v1.0.0.md` 登记一条（旧值 → 新值 · 改动摘要 · S2 复核人）
+      # h5 = 整文件 sha：h1–h3 按 awk「段」取，只钉得住段内改动；文件末尾追加 `function neg_load() { :; }` 即在 bash 里**覆盖**
+      #   前面的定义——awk 取到的仍是第一段，钉值不变而行为已变（独立审查实测：追加后 ratchet-check PASS）。
+      #   整文件 sha 下任何追加都改值；h1–h3 保留，只用来点名是哪一段被改（诊断），不再单独放行。
+      # 第三处钉子：runner 自检体（tools/lib/runner-selftest.mjs）与 runner 主件（ratchet-runner.mjs + runner-templates.mjs）。
+      # 根因：把 runner --selftest 挂进 CI 后，selftest 断言体本身无钉——单批 commit 把 :130 判据改恒真即 CI 全绿。
+      # h6 钉断言体整件；h7 钉主件 + 模板拼接（wrapLine / fixA11 / 幂等逻辑都在主件）。改这任一件必须同批更新期望值并经 S2 复核；
+      #   回刷须在 `changelog/v1/v1.0.0.md` 登记一条（旧值 → 新值 · 改动摘要 · S2 复核人）。
+      - name: 反例判定段防同批篡改（第二处 + 第三处钉子）
+        run: |
+          set -e
+          sha() { if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
+          h1=$(awk '/^neg_load\(\) \{/,/^\}/' scripts/ratchet-check.sh | sha)
+          h2=$(awk '/^neg_tool\(\) \{/,/^\}/' scripts/ratchet-check.sh | sha)
+          h3=$(awk '/^for f in "\$root"\/corpus\/NEG-\*\.json; do/,/^done/' scripts/ratchet-check.sh | sha)
+          h4=$(cat scripts/neg-assertions.json scripts/neg/NEG-*.sh | sha)
+          h5=$(sha < scripts/ratchet-check.sh)
+          h6=$(sha < tools/lib/runner-selftest.mjs)
+          h7=$(cat tools/ratchet-runner.mjs tools/lib/runner-templates.mjs | sha)
+          fail=0
+          [ "$h5" = "11ee370ed67e4c1b219b64dc49ad6ce6defda60c64cc2a8b78e225c14372e391" ] || { echo "ratchet-check.sh 整文件被改动（sha256=${h5}）——按段取的 h1–h3 钉不住文件末尾追加的同名函数覆盖；须同批更新本钉子并经 S2 复核"; fail=1; }
+          [ "$h1" = "7bc41218aecdbf649462fd6cffdb93e9750595c4d580b73186324f0fe39f60d1" ] || { echo "neg_load 段被改动（sha256=${h1}）——断言表装载逻辑变了，须同批更新本钉子并经 S2 复核"; fail=1; }
+          [ "$h2" = "dbe2c49ef1cbd34f01ef2bb4440761bf89ce45224b349ffab1617fc1fd4cb0c4" ] || { echo "neg_tool 段被改动（sha256=${h2}）——语料骨架指纹 need_tool 变了"; fail=1; }
+          [ "$h3" = "ff08552f61ab11457ee282da84a688cff966261b047415e1410d84385c7f195e" ] || { echo "判定循环被改动（sha256=${h3}）——判定行（rc 不等于 0 且输出含 need_sig）变了"; fail=1; }
+          [ "$h4" = "101ef947fc22e4a2fbde94814196803717ac37d3f7cd04bfdc173013c568e006" ] || { echo "断言表被改动（sha256=${h4}）——need_sig / vcmd 变了，须同批更新本钉子并经 S2 复核"; fail=1; }
+          [ "$h6" = "753234556facc8147fd4cd38e286ad0118298b14977268aaa946999e4dd00393" ] || { echo "runner-selftest.mjs 被改动（sha256=${h6}）——selftest 断言体变了，须同批更新本钉子并经 S2 复核"; fail=1; }
+          [ "$h7" = "d60a60240238d3fae4b0bb7e4c10f09eee27269d2442af5553a2d1bbee60a483" ] || { echo "runner 主件被改动（sha256=${h7}）——wrapLine / fixA11 / 逐 point 幂等逻辑变了，须同批更新本钉子并经 S2 复核"; fail=1; }
+          [ "$fail" -eq 0 ] || exit 1
+          echo "四段 + runner 两钉 sha256 与钉子一致（neg_load=${h1} neg_tool=${h2} 判定段=${h3} 断言表=${h4}）· 整文件=${h5} · runner-selftest=${h6} runner 主件=${h7}"
+      - name: 无跟踪垃圾
+        run: |
+          if git ls-files | grep -q '\.DS_Store'; then echo "tracked .DS_Store"; exit 1; fi
+
+  toy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 一圈 demo 必须可跑
+        run: python3 toy/run.py --demo mock
+      - name: 输出与记录对拍（耗时除外）
+        run: bash scripts/toy-check.sh

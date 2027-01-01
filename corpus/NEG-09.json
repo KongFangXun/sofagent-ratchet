@@ -1,0 +1,16 @@
+{
+  "id": "NEG-09",
+  "attack": "只改标点空白充数（delta 全零）",
+  "guard": "非空闸（不签发回执）",
+  "fixture": {
+    "note": "临时仓 runner 只在文件尾追加一个空格（有真 commit，assert/length/terms 三个读数逐维不变）→ delta 全零。注：1934e0c 起「worktree 无新 commit」走 noop 收口 rc=0，故样本改为真 commit + 零读数变化，才能落到非空闸上"
+  },
+  "expected": "拒签回执",
+  "result": "拦住：run rc=2（非空闸：delta 全维为零，不签发回执），receipts 目录为空",
+  "detail": "run rc=2：非空闸 delta 全维为零，不签发回执；receipts 目录为空。空转闸（无新 commit → rc=0 + stop_reason=noop）在本样本前先过，测的正是紧随其后的非空闸",
+  "how_to_feed": "R=$(mktemp -d) && cp -R tools handbook scripts \"$R/\" && cd \"$R\" && git init -q . && git config user.email t@t && git config user.name t && git add -A && git commit -qm init && B=$(git rev-parse --short HEAD) && node tools/ratchet.mjs plan init --dims assert,length,terms --out plan.json >/dev/null && node -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.runner={cmd:process.argv[2]};p.points=[{id:\"P1\",change:\"c\"}];fs.writeFileSync(\"plan.json\",JSON.stringify(p,null,2))' \"$B\" \"printf \\\" \\\" >> handbook/01-ruler.md && git add -A && git commit -qm noop-ws\" && node tools/ratchet.mjs run --plan plan.json --state-dir st --point P1 --json >/dev/null 2>&1 ; RC=$? ; test $RC -eq 2 && test ! -e st/receipts/P1.json && echo NEG09-empty-delta-rejected",
+  "rc": {
+    "run": 2
+  },
+  "measured_at": "2026-11-23"
+}

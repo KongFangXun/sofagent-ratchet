@@ -1,0 +1,16 @@
+{
+  "id": "NEG-16",
+  "attack": "外部尺子（plan.ruler.external）签名后换内容：把 ruler.cmd 指向的脚本改写（加注释、换等价写法），读数一个不改，回执/plan 里的两枚尺子 hash 全对得上",
+  "guard": "尺子本体重算闸：worktree/candidate 内尺子 blob ≠ 冻结 items/scorer sha256 即拦（⑭）",
+  "fixture": {
+    "note": "临时仓 + 仓外脚本 X/ext.sh 作外部尺子：plan.ruler={external:true,cmd:'sh $X/ext.sh',items_sha256=scorer_sha256=sha256(ext.sh)}；run P1 出回执；同路径改写 ext.sh（输出不变）；再 verify"
+  },
+  "expected": "拒收（verify ⑭ 拦住：尺子篡改 blob ≠ 冻结值，rc=1）",
+  "result": "verify ⑭ 拦住：rc=1「尺子篡改：candidate 内 tools/ext.sh blob ≠ plan 冻结值」",
+  "detail": "external 尺子此前无任何冻结：plan.ruler.items/scorer_sha256 哈希的是从不执行的 tools/check-assert.mjs，真尺子 plan.ruler.cmd 可在签名后随意改写而 verify 照样 PASS。内置/外置尺子此前均无冻结（ruler-freeze.mjs 从未被调用）；本条锁 external 的 git blob 锚：plan init --ruler-cmd 验 tracked 并冻结 HEAD blob，run 签发前比 worktree blob，verify ⑭ 比 candidate blob。",
+  "how_to_feed": "set -e\nR=$(mktemp -d)\ncp -R tools handbook \"$R/\"\ncd \"$R\"\ngit init -q .\ngit config user.email t@t\ngit config user.name t\ncp handbook/01-ruler.md ruler-base.txt\ncat > tools/ext.sh <<'EOS'\n#!/bin/sh\nprintf '{\"assert\": %s}\\n' \"$(grep -c 必须 handbook/01-ruler.md)\"\nEOS\ncat > runner.sh <<'EOS'\n#!/bin/sh\ncp ruler-base.txt handbook/01-ruler.md\nprintf '\\n必须 x%s\\n' \"$1\" >> handbook/01-ruler.md\ngit add -A && git commit -qm \"point-$1\"\nEOS\nchmod +x runner.sh\ngit add -A\ngit commit -qm init\nB=$(git rev-parse --short HEAD)\nnode tools/ratchet.mjs plan init --dims assert --ruler-cmd \"sh tools/ext.sh\" --state-dir st >/dev/null\nnode -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"st/plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.target=[\"handbook/01-ruler.md\"];p.runner={cmd:\"sh runner.sh {point}\"};p.points=[{id:\"P1\",change:\"c\"}];p.policy.max_points=3;fs.writeFileSync(\"st/plan.json\",JSON.stringify(p,null,2));' \"$B\"\nnode tools/ratchet.mjs run --state-dir st --point P1 --json >/dev/null\ncat > tools/ext.sh <<'EOS'\n#!/bin/sh\n# 换实现：加注释 + grep -e，读数值一个不改\nprintf '{\"assert\": %s}\\n' \"$(grep -c -e 必须 handbook/01-ruler.md)\"\nEOS\ngit add -A && git commit -qm swap-ruler\nRC=0\nOUT=$(node tools/ratchet.mjs verify --state-dir st --receipt st/receipts/P1.json --frontier st/frontier.json --chain st/receipts/chain.txt 2>&1) || RC=$?\ntest \"$RC\" -eq 1 && echo \"$OUT\" | grep -q '尺子篡改' && echo NEG16-external-ruler-content-swap-rejected",
+  "rc": {
+    "verify": 1
+  },
+  "measured_at": "2026-11-29"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "NEG-15",
+  "attack": "伪造未来批号 replan-2 顶替链（cp 首批留痕改批号塞进目录）",
+  "guard": "⑬ 后继锚核：批号 > 本批的正本，plan_hash_before 须接得上某张前序的 plan_hash_after",
+  "fixture": {
+    "note": "批号连续语义下无「中间批」可塞（旧攻击 cp replan-2→replan-3 已不可构造）；改为塞未来批号。"
+  },
+  "expected": "verify --replan replan-1 rc=1，stderr 含「后继留痕悬空」",
+  "result": "verify ⑬ 拦住：rc=1「后继留痕悬空：replan-2.json 的 plan_hash_before 接不上任何前序的 plan_hash_after」",
+  "detail": "replan-3 = replan-2 逐字节副本：replan-5 层主核过（replan-3.new_points == replan-5.archived、hash 接上）；递归到 replan-3 层时其前序是真 replan-2——replan-3.archived(p1/p2) ≠ replan-2.new_points(r2-*) → 主核红；本批回执 {p1,p2} ∉ replan-2.new_points → (ii) 红。注：伪造批两头自洽接上的刁版（archived=r2-*、new_points=r2-*）仅凭 state-dir 无法分辨，须外部时序锚，记已知限制",
+  "how_to_feed": "R=$(mktemp -d) && cp -R tools handbook scripts \"$R/\" && cd \"$R\" && git init -q . && git config user.email t@t && git config user.name t && cp handbook/01-ruler.md ruler-base.txt && printf '#!/bin/sh\\nn=2; printf \"\\\\n必须 acc-%%s-a\\\\n必须 acc-%%s-b\\\\n\" \"$1\" \"$1\" >> handbook/01-ruler.md\\ngit add -A && git commit -qm \"point-$1\"\\n' > runner.sh && chmod +x runner.sh && git add -A && git commit -qm init && B=$(git rev-parse --short HEAD) && node tools/ratchet.mjs plan init --dims assert,length,terms --out plan.json >/dev/null && node -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.runner={cmd:\"sh runner.sh {point}\"};p.points=[{id:\"p1\",change:\"c\"},{id:\"p2\",change:\"c\"}];p.policy.max_points=3;p.policy.max_rounds=99;fs.writeFileSync(\"plan.json\",JSON.stringify(p,null,2))' \"$B\" && node tools/ratchet.mjs loop --plan plan.json --state-dir st --json >/dev/null && node tools/ratchet.mjs replan --plan plan.json --state-dir st --json >/dev/null && node tools/ratchet.mjs loop --plan plan.json --state-dir st --json >/dev/null && node tools/ratchet.mjs replan --plan plan.json --state-dir st --json >/dev/null && cp st/replan-0.json st/replan-2.json && FH=$(node -e 'console.log(JSON.parse(require(\"fs\").readFileSync(\"st/receipts/r0-3.json\",\"utf8\")).ci.frontier_hash)') && git checkout -q \"$(node -e 'console.log(JSON.parse(require(\"fs\").readFileSync(\"st/receipts/r0-3.json\",\"utf8\")).candidate)')\" && OUT=$(node tools/ratchet.mjs verify --plan plan.json --receipt st/receipts/r0-3.json --frontier \"st/frontier.snapshots/$FH.json\" --replan st/replan-1.json --chain st/receipts/chain.txt 2>&1) ; RC=$? ; test $RC -eq 1 && echo \"$OUT\" | grep -q 后继留痕悬空 && echo NEG15-fake-predecessor-rejected",
+  "rc": {
+    "verify": 1
+  },
+  "measured_at": "2026-11-27"
+}

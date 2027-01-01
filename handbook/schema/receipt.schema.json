@@ -1,0 +1,109 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ratchet/receipt.schema.json",
+  "title": "ratchet 回执（16 必填字段 + measured_states 可选；一张回执必有一个判决）",
+  "type": "object",
+  "required": ["point", "change", "claim", "candidate", "ruler", "states", "delta", "usage", "cost", "ci", "verdict", "dominated_by", "authority", "nonce", "at", "prev"],
+  "additionalProperties": false,
+  "properties": {
+    "point": { "type": "string", "description": "来自 plan 的点 id" },
+    "change": { "type": "string", "x-author": "agent", "description": "执行者自述改了什么；verify ⑦ 核对为非空字符串" },
+    "claim": { "type": ["string", "null"], "x-author": "agent" },
+    "candidate": { "type": "string", "pattern": "^[0-9a-f]{7,64}$", "description": "该点改动后的内容 hash（commit sha）" },
+    "ruler": {
+      "type": "object", "required": ["cmd", "items", "scorer"], "additionalProperties": false,
+      "properties": {
+        "cmd": { "type": "string" },
+        "items": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "scorer": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      },
+      "description": "三 hash 冻结，跑完不许变"
+    },
+    "states": {
+      "type": "object",
+      "additionalProperties": { "$ref": "#/$defs/fourStateCounts" },
+      "$defs": {
+        "fourStateCounts": {
+          "type": "object", "required": ["pass", "fail", "not-measured", "not-run"], "additionalProperties": false,
+          "properties": {
+            "pass": { "type": "integer", "minimum": 0 },
+            "fail": { "type": "integer", "minimum": 0 },
+            "not-measured": { "type": "integer", "minimum": 0 },
+            "not-run": { "type": "integer", "minimum": 0 }
+          }
+        }
+      },
+      "x-author": "judge",
+      "description": "历史兼容占位四键计数（签发恒写占位、非真实数值计数，形状由本 schema 定死）"
+    },
+    "measured_states": {
+      "type": "object",
+      "additionalProperties": { "type": "number" },
+      "x-author": "judge",
+      "description": "各维数值真值唯一正本（尺子现算实测；verify ⑨ 复算比对，不等即废；非必填以兼容旧回执）"
+    },
+    "delta": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object", "required": ["value", "ci95"], "additionalProperties": false,
+        "properties": {
+          "value": { "type": "number" },
+          "ci95": { "type": ["array", "null"], "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }
+        }
+      },
+      "x-author": "judge",
+      "description": "与基线点逐维配对差值 + CI95；全维为零触发非空闸拒签"
+    },
+    "usage": { "x-author": "agent", "description": "执行者自报原始用量；只作换算输入，不进 cost" },
+    "cost": {
+      "type": "object", "required": ["wall_seconds", "tokens", "usd"], "additionalProperties": false,
+      "x-author": "judge",
+      "properties": {
+        "wall_seconds": { "$ref": "#/$defs/sourced" },
+        "tokens": { "$ref": "#/$defs/sourced" },
+        "usd": { "$ref": "#/$defs/sourced" }
+      },
+      "$defs": {
+        "sourced": {
+          "type": "object", "required": ["value", "source"], "additionalProperties": false,
+          "properties": {
+            "value": { "type": ["number", "null"] },
+            "source": { "enum": ["measured", "reported", "absent"] }
+          }
+        }
+      },
+      "description": "三项各自带 source；RATCHET_USAGE 一律 reported（02-loop.md §12 运行时契约）"
+    },
+    "ci": {
+      "type": "object", "required": ["kind", "pool_size", "frontier_hash"], "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["bootstrap95", "none"] },
+        "pool_size": { "type": "integer", "minimum": 0, "description": "签发时样本池大小（前沿非支配点数，首轮为 0）；verify 据此核三者一致：pool_size<2 ⇔ kind=none ⇔ authority=local" },
+        "frontier_hash": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "签发时 frontier.json 的 sha256；首轮无档案为 null。verify 比对 --frontier 文件 hash，不等即拒——历史回执不得用后来档案复算" },
+        "seed": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "bootstrap 种子：sha256(point 与 candidate 以换行分隔符拼接) 前 8 字节（16 hex）；kind=bootstrap95 时必填，verify 据此复算 CI" }
+      },
+      "description": "kind=none 时 authority 必须是 local（02-loop.md §12 运行时契约）"
+    },
+    "verdict": { "enum": ["frontier", "dominated", "undecidable", "degenerate"], "x-author": "judge", "description": "回执级判决；blocked/exhausted 不是回执级值，只住 frontier.json plan 级" },
+    "dominated_by": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object", "required": ["id", "gap"], "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "gap": {
+            "type": "object",
+            "additionalProperties": { "type": "number" },
+            "description": "定死口径：gap = 支配者目标值 − 被支配者目标值，按 dir 归一（up 维：支配者值−被支配者值；down 维：被支配者值−支配者值）；归一后 gap ≥ 0 表示支配者不差，任一维 > 0 表示严格更优。verify 对同维重算，不等即判废"
+          }
+        }
+      },
+      "x-author": "judge",
+      "description": "定死为数组：档案中所有支配者逐个记全（不只主支配者）；非 dominated 时为 null"
+    },
+    "authority": { "enum": ["local", "ci"], "description": "ci（外部复核）或 local（本机签发），不可混淆" },
+    "nonce": { "type": "string", "minLength": 8, "description": "防重放；旧回执复用即判废" },
+    "at": { "type": "string", "format": "date-time", "description": "与 nonce 同防重放" },
+    "prev": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "上一张回执 hash（链式）；首张 null" }
+  }
+}

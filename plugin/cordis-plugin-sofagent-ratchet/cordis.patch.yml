@@ -1,0 +1,8 @@
+# sofagent cordis-plugin-sofagent-ratchet bundle patch v1.0.0——注册为 DSH profile layer
+- insert:
+    - id: sofagent-ratchet
+      name: 'cordis-plugin-sofagent-ratchet'
+      inject: []
+      config:
+        seam: "non-seam:host-process"    # 语义：非宿主事件接入（独立调度进程）——周期读状态并转发六命令，不订阅宿主事件、不代判回执对错
+        description: "ratchet 进程编排转发（seam: non-seam:host-process）——桥接 tools/ratchet.mjs 的 plan/run/status/loop/verify/replan 六命令"

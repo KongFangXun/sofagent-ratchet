@@ -1,0 +1,13 @@
+.DS_Store
+.ratchet/
+
+# check-ontology 运行态报告（目录与同名文件都不入仓）
+.fdeing/
+.fdeing
+
+# 本机会话记忆（不入仓）
+.workbuddy/
+
+# 插件等构建产物目录（不入仓）
+dist/
+

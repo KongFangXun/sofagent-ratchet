@@ -1,0 +1,16 @@
+{
+  "id": "NEG-21",
+  "attack": "篡改 dominated_by[0].gap 数值：P2 回执 gap.assert 1→999999（「差一百万」的假研究记忆）→ 自写 chain.txt 只含伪回执 hash → verify",
+  "guard": "verify ③ gap 重算：进入条件按 verdict=dominated（dominated_by 为 null/[] 另由「dominated 须非空」拒）；回执 dominated_by 同 id 条目的 gap 须与 judge 重算逐维数值全等（键集相同、每维 ===），不等即废",
+  "fixture": {
+    "note": "临时仓单维 assert：P1 加 2 行必须（frontier）→ P2 加 1 行（被 P1 支配，gap.assert=1）；随后按攻击改写 attack.json 与 st/receipts/chain.txt 再 verify（--frontier 用签发时快照）"
+  },
+  "expected": "拒收（verify rc=1，stderr 含「gap 数值不符」）",
+  "result": "拦住，rc=1「gap 数值不符：P1 回执 {\"assert\":999999} ≠ 重算 {\"assert\":1}」",
+  "detail": "修前 ③ 只比 dominated_by.map(x=>x.id) 的 id 集——gap 数值完全无人核；同批两项也空转：dominated_by=null（③ 进入条件是 length>0，整段跳过）、delta.assert.value 0→-999999（候选树可用时 delta 不作输入）。三项在 HEAD e1b8bcc 亲测均 rc=0 PASS。现 ③ 逐维全等 + dominated 非空 + delta 数值闸（候选树现算 − 基线）",
+  "how_to_feed": "set -e\nR=$(mktemp -d)\ncp -R tools handbook scripts \"$R/\"\ncd \"$R\"\ngit init -q .\ngit config user.email t@t\ngit config user.name t\ncp handbook/01-ruler.md ruler-base.txt\ncat > runner.sh <<'EOS'\n#!/bin/sh\ncp ruler-base.txt handbook/01-ruler.md\ncase \"$1\" in P1) n=2;; *) n=1;; esac\ni=0\nwhile [ \"$i\" -lt \"$n\" ]; do printf '必须 x-%s-%s\\n' \"$1\" \"$i\" >> handbook/01-ruler.md; i=$((i+1)); done\ngit add -A && git commit -qm \"point-$1\"\nEOS\nchmod +x runner.sh\ngit add -A\ngit commit -qm init\nB=$(git rev-parse --short HEAD)\nnode tools/ratchet.mjs plan init --dims assert --state-dir st >/dev/null\nnode -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"st/plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.target=[\"handbook/01-ruler.md\"];p.runner={cmd:\"sh runner.sh {point}\"};p.points=[{id:\"P1\",change:\"c\"},{id:\"P2\",change:\"c\"}];p.policy.max_points=3;fs.writeFileSync(\"st/plan.json\",JSON.stringify(p,null,2))' \"$B\"\nnode tools/ratchet.mjs run --state-dir st --point P1 --json >/dev/null\nnode tools/ratchet.mjs run --state-dir st --point P2 --json >/dev/null\nFH=$(node -e 'console.log(JSON.parse(require(\"fs\").readFileSync(\"st/receipts/P2.json\",\"utf8\")).ci.frontier_hash)')\nnode -e 'const fs=require(\"fs\"),crypto=require(\"crypto\");const sha=(s)=>crypto.createHash(\"sha256\").update(s).digest(\"hex\");const r=JSON.parse(fs.readFileSync(\"st/receipts/P2.json\",\"utf8\"));r.dominated_by[0].gap.assert=999999;fs.writeFileSync(\"attack.json\",JSON.stringify(r,null,2)+\"\\n\");fs.writeFileSync(\"st/receipts/chain.txt\",sha(JSON.stringify(r))+\"\\n\")'\nRC=0\nOUT=$(node tools/ratchet.mjs verify --receipt attack.json --state-dir st --frontier \"st/frontier.snapshots/$FH.json\" --chain st/receipts/chain.txt 2>&1) || RC=$?\ntest \"$RC\" -eq 1 && echo \"$OUT\" | grep -q \"gap 数值不符\" && echo NEG21-forged-gap-rejected",
+  "rc": {
+    "verify": 1
+  },
+  "measured_at": "2026-12-15"
+}

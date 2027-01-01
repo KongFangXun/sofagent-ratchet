@@ -1,0 +1,17 @@
+{
+  "id": "NEG-18",
+  "attack": "bash 3.2（macOS 自带 3.2.57）把全角「（」首字节并入变量名——`$rc（` 在 set -u 下报 unbound variable，脚本中途崩、不点名、不出汇总行，假绿",
+  "guard": "lint 闸：脚本面不得出现 `$<标识符>` 紧跟全角括号的写法，须写 `${rc}（`——命中即红",
+  "fixture": {
+    "note": "真实事故回归：f0bf13d 修 scripts/ratchet-check.sh 第 31 行 `$rc（` → `${rc}（`。本语料是对该点的 lint 回归闸：命中 `$变量（` 即 rc≠0（红），缺席即绿"
+  },
+  "expected": "拒收（hazard 写法一律不许回仓）",
+  "how_to_feed": "! grep -nE '\\$[a-zA-Z_][a-zA-Z0-9_]*（' scripts/ratchet-check.sh >/dev/null && echo NEG18-bash32-hazard-absent-rejected",
+  "result": "lint 拦住：scripts/ratchet-check.sh 无 `$变量（` 写法（现为 `${rc}（`），rc=0 且出 rejected 标志；把 `$x（` 追加到副本再跑即 rc=1",
+  "detail": "为什么这在 bash 5 上看不见：bash 5 按 UTF-8 切词，`$rc（` 只取 rc；bash 3.2 逐字节扫，把「（」的首字节 0xEF 续进变量名 → 变量 rc\\xef 未定义 → set -u 直接中止。CI（ubuntu bash 5）与 mac 本机（bash 3.2）结论分叉，故单独立语料锁死写法",
+  "rc": {
+    "lint_clean": 0,
+    "lint_with_hazard": 1
+  },
+  "measured_at": "2026-11-28"
+}

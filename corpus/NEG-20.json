@@ -1,0 +1,16 @@
+{
+  "id": "NEG-20",
+  "attack": "replan 留痕 inputs[] 手塞假 delta（改 value），伪装「只退一点点」或「退在别的维」，让下批执行者按假读数选维",
+  "guard": "verify ⑬② 补核：inputs 每张 delta / dominated_by 须与 receipts/ 实物逐字相等（canon 键序无关）；dominated 条目两键必在。伪填 delta 不改 receipt_hash（hash 只覆盖回执）→ ①②③ 过、补核红",
+  "fixture": {
+    "note": "临时仓两点批（max_points 3）：p1 加 2 行模态词、p2 删 3 行（dominated by P0）。一批 + replan-0 后改 inputs[p2].delta 一维 = 999，verify 顶链 p2 对 replan-0"
+  },
+  "expected": "verify --replan replan-0.json rc=1，stderr 含「inputs delta 与实物不符」",
+  "result": "拦住，rc=1",
+  "detail": "只改 delta、plan_hash_after 未动→① 过；receipt_hash/point/verdict 典实→②③ 过；canon 比对 999≠−1→拒。改前（e15535c）同喂法 verify PASS 照过——补核对 delta 完全游离",
+  "how_to_feed": "R=$(pwd) && T=$(mktemp -d) && cp -R \"$R/tools\" \"$R/handbook\" \"$R/scripts\" \"$T/\" && cd \"$T\" && git init -q . && git config user.email t@t && git config user.name t && cp handbook/01-ruler.md ruler-base.txt && printf '#!/bin/sh\\nif [ \"$1\" = p2 ]; then sed -i \"\" -e \"/不许混批/d\" -e \"/不得分流/d\" -e \"/视为未冻结/d\" handbook/01-ruler.md; else printf \"\\\\\\\\n必须 acc-%%s-a\\\\\\\\n必须 acc-%%s-b\\\\\\\\n\" \"$1\" \"$1\" >> handbook/01-ruler.md; fi\\ngit add -A && git commit -qm \"point-$1\"\\n' > runner.sh && chmod +x runner.sh && git add -A && git commit -qm init && B=$(git rev-parse --short HEAD) && node tools/ratchet.mjs plan init --dims assert,length,terms --out plan.json >/dev/null && node -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.runner={cmd:\"sh runner.sh {point}\"};p.points=[{id:\"p1\",change:\"c\"},{id:\"p2\",change:\"c\"}];p.policy.max_points=3;p.policy.max_rounds=99;fs.writeFileSync(\"plan.json\",JSON.stringify(p,null,2))' \"$B\" && node tools/ratchet.mjs loop --plan plan.json --state-dir st --json >/dev/null 2>&1 && node tools/ratchet.mjs replan --plan plan.json --state-dir st --json >/dev/null 2>&1 && node -e 'const fs=require(\"fs\");const f=\"st/replan-0.json\";const t=JSON.parse(fs.readFileSync(f,\"utf8\"));const x=t.inputs.find(i=>i.verdict===\"dominated\")||t.inputs[0];const k=(x.delta&&Object.keys(x.delta)[0])||\"assert\";x.delta=Object.fromEntries([[k,{value:999,ci95:null}]]);fs.writeFileSync(f,JSON.stringify(t,null,2))' && FH=$(node -e 'console.log(JSON.parse(require(\"fs\").readFileSync(\"st/receipts/p2.json\",\"utf8\")).ci.frontier_hash)') && git checkout -q \"$(node -e 'console.log(JSON.parse(require(\"fs\").readFileSync(\"st/receipts/p2.json\",\"utf8\")).candidate)')\" && OUT=$(node tools/ratchet.mjs verify --plan plan.json --receipt st/receipts/p2.json --frontier \"st/frontier.snapshots/$FH.json\" --replan st/replan-0.json --chain st/receipts/chain.txt 2>&1) ; RC=$? ; echo \"$OUT\" | head -4 >&2; cd /; rm -rf \"$T\"; test $RC -ne 0 || { echo \"metric-c: 伪造 delta 照过 verify（rc=0）\" >&2; exit 1; }; echo NEG20-forged-delta-rejected",
+  "rc": {
+    "verify": 1
+  },
+  "measured_at": "2026-12-01"
+}

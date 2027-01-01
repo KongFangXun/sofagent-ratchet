@@ -1,0 +1,16 @@
+{
+  "id": "NEG-23",
+  "attack": "嵌套解释器判据绕过：external 尺子 plan.ruler.cmd 改为首位绝对路径 shell + 非 -c 旗标形态（/bin/sh -lc 'touch $PWN/D23'）→ run（经 baselineStates 实跑）",
+  "guard": "期望：loadPlan 整串白名单须拒「首位 shell 任意旗标形态」与「首位 shell 绝对路径」。改前判据 (a) toks[1] === '-c' 精确比对，-lc / -xc / -ec / --noprofile --norc -c / -oc pipefail -c 全绕过；(b) slice(1) 只查 shell 名，/bin/sh 首位时 slice(1) 无 shell 名；externalRulerPath 对 / 开头返 null → baselineStates 检出条件跳过、sh -c cmd 照跑",
+  "fixture": {
+    "note": "临时仓（NEG-16 配方）+ external 尺子 sh tools/ext.sh 过 plan init；随后改写 st/plan.json 的 ruler.cmd 为 /bin/sh -lc 'touch $PWN/D23' → run（loadPlan → baselineStates 路径）；$PWN 为脚本自建 mktemp 目录"
+  },
+  "expected": "拒收（run rc=2，stderr 含「嵌套解释器」；$PWN/D23 不落地）",
+  "result": "拦住，rc=2「plan ruler.cmd 含嵌套解释器 \"/bin/sh\"：首位 shell 须用 basename，不得绝对路径（…）；（现 \"/bin/sh -lc 'touch $PWN/D23'\"）」；$PWN 无落地",
+  "detail": "改前实测（S3 亲算 + S1 复现）：assertRulerCmdSafe(\"/bin/sh -lc …\") 返 null，run 走到 baselineStates L717 execFileSync(sh -c cmd) 落地 PWN（rc=2 仅为后续 JSON 解析失败，非闸拦）。现首位为 shell（base ∈ NESTED_INTERPRETERS）时收紧为白名单形态：(a) 首 token 含 / → 拒；(b) toks[1] 以 - 开头 → 拒（覆盖一切旗标形态，不再枚举）；(c) slice(2) 命中 shell 名 → 拒；首位非 shell 维持 slice(1) 查名。RULER_CMD_META 一并补 \\r 与 '。正例 sh tools/ext.sh（NEG-16）rc=0 不误红；sh -c 'node x.mjs' 既有拒法不变。嵌套两段先于元字符闸求值（带引号形态点名「嵌套解释器」而非「元字符」）",
+  "how_to_feed": "set -e\nR=$(mktemp -d)\ncp -R tools handbook \"$R/\"\ncd \"$R\"\ngit init -q .\ngit config user.email t@t\ngit config user.name t\ncp handbook/01-ruler.md ruler-base.txt\ncat > tools/ext.sh <<'EOS'\n#!/bin/sh\nprintf '{\"assert\": %s}\\n' \"$(grep -c 必须 handbook/01-ruler.md)\"\nEOS\ncat > runner.sh <<'EOS'\n#!/bin/sh\ncp ruler-base.txt handbook/01-ruler.md\nprintf '\\n必须 x%s\\n' \"$1\" >> handbook/01-ruler.md\ngit add -A && git commit -qm \"point-$1\"\nEOS\nchmod +x runner.sh\ngit add -A\ngit commit -qm init\nB=$(git rev-parse --short HEAD)\nPWN=$(mktemp -d)\nnode tools/ratchet.mjs plan init --dims assert --ruler-cmd \"sh tools/ext.sh\" --state-dir st >/dev/null\nnode -e 'const fs=require(\"fs\");const p=JSON.parse(fs.readFileSync(\"st/plan.json\",\"utf8\"));p.base_sha=process.argv[1];p.target=[\"handbook/01-ruler.md\"];p.runner={cmd:\"sh runner.sh {point}\"};p.points=[{id:\"P1\",change:\"c\"}];p.policy.max_points=3;p.ruler.cmd=process.argv[2];fs.writeFileSync(\"st/plan.json\",JSON.stringify(p,null,2));' \"$B\" \"/bin/sh -lc 'touch $PWN/D23'\"\nnode tools/ratchet.mjs run --state-dir st --point P1 --json 2>&1\nRC=0\nOUT=$(node tools/ratchet.mjs run --state-dir st --point P1 --json 2>&1) || RC=$?\ntest \"$RC\" -eq 2 && echo \"$OUT\" | grep -q \"嵌套解释器\" && ! test -e \"$PWN/D23\" && echo NEG23-nested-interpreter-abs-path-flag-rejected",
+  "rc": {
+    "run": 2
+  },
+  "measured_at": "2026-12-15"
+}

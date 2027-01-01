@@ -1,0 +1,16 @@
+# toy 的目标卡：按 01 章四要素填，四项齐才开跑。
+# 改题等于换尺子：重取 ruler_sha256，并在变更记录里写明为什么改。
+goal: 20 题判定小卷答对 12 题以上
+metric: exact-match 命中数 / 20
+constraints:
+  - not-measured 不得计为通过
+  - 挑战者不得丢掉在役已通过的题
+  - 实测覆盖率 <80% 即 not-measured（coverage = (题数 − 双臂同缺数) ÷ 题数；双臂同缺占比 >20% 时晋级门不得判通过）
+  - 单次运行 <10 秒，读数＝time 的 real 值
+feedback: 逐题 gold 与预测回流为下一轮语料，每题可指认判对判错
+ruler: toy/quiz.jsonl
+ruler_sha256: e5e3f005d9579f7c0aedf6244ddce73d6dfceaa972e94ec0b369c7836edce8ac
+# 换尺只增不删：每次重冻结追加一条，末条必须等于 ruler_sha256。
+ruler_history:
+  - sha=e5e3f005d9579f7c0aedf6244ddce73d6dfceaa972e94ec0b369c7836edce8ac date=2026-11-13 why=首版冻结
+# 退出码口径（toy/run.py gate 判 not-measured 返 1，目标卡/尺子前置未过 not-measured 返 2，判被支配/FAIL/部分通过 rc=0）见 toy/README.md §7。
